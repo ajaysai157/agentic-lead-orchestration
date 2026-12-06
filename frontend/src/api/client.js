@@ -6,7 +6,12 @@ export function resolveApiBase(rawBase) {
   return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
 }
 
-const API_BASE = resolveApiBase(import.meta?.env?.VITE_API_BASE_URL);
+const RAW_VITE_API_BASE_URL =
+  typeof import.meta !== 'undefined' && import.meta.env
+    ? import.meta.env.VITE_API_BASE_URL
+    : '';
+
+const API_BASE = resolveApiBase(RAW_VITE_API_BASE_URL);
 
 const STORAGE_KEY = 'prewise_admin_api_key';
 

@@ -223,3 +223,42 @@ def test_dashboard_routes_and_error_responses_include_cors_headers(client):
     assert not_found.headers.get("access-control-allow-origin") == origin
 
 
+def test_registered_routes_and_schemas_have_no_duplicate_prefixes(client):
+    from backend.main import get_registered_routes
+
+    registered = get_registered_routes(client.app)
+    paths = [path for _, path in registered]
+
+    assert not any("/api/v1/api/v1" in p for p in paths)
+    for expected in (
+        "/",
+        "/api/v1/health",
+        "/api/v1/overview",
+        "/api/v1/review-tasks",
+        "/api/v1/leads",
+        "/api/v1/webhooks/instagram",
+        "/api/v1/evaluations",
+        "/api/v1/settings",
+    ):
+        assert expected in paths
+
+    health_body = client.get("/api/v1/health").json()
+    assert {"status", "database_ok", "llm_provider", "communication_adapter", "open_error_jobs"}.issubset(
+        health_body.keys()
+    )
+
+    overview_body = client.get("/api/v1/overview").json()
+    assert {
+        "total_leads",
+        "classification_distribution",
+        "source_distribution",
+        "status_distribution",
+        "open_human_reviews",
+        "recent_activity",
+    }.issubset(overview_body.keys())
+
+    leads_body = client.get("/api/v1/leads").json()
+    assert {"items", "total", "limit", "offset"}.issubset(leads_body.keys())
+
+
+

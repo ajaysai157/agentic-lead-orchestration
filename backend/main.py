@@ -50,13 +50,38 @@ def _seed_config_metadata() -> None:
             )
 
 
+def get_registered_routes(fastapi_app: FastAPI) -> list[tuple[list[str], str]]:
+    """Return sorted (methods, full_path) pairs across direct routes and included routers."""
+    routes: list[tuple[list[str], str]] = []
+    for route in fastapi_app.routes:
+        if hasattr(route, "effective_route_contexts"):
+            for ctx in route.effective_route_contexts():
+                path = getattr(ctx, "path", None)
+                methods = sorted(getattr(ctx, "methods", None) or [])
+                if path:
+                    routes.append((methods, path))
+        elif hasattr(route, "path"):
+            methods = sorted(getattr(route, "methods", None) or [])
+            routes.append((methods, route.path))
+    return sorted(routes, key=lambda item: item[1])
+
+
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(fastapi_app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
     init_db(settings.database_url)
     _seed_config_metadata()
-    logger.info("Prewise Lead Automation backend started (env=%s)", settings.app_env)
+    registered = get_registered_routes(fastapi_app)
+    logger.info(
+        "Prewise Lead Automation backend started (env=%s, route_count=%d)",
+        settings.app_env,
+        len(registered),
+    )
+    logger.info(
+        "Registered routes: %s",
+        [f"{','.join(methods)} {path}" for methods, path in registered],
+    )
     yield
 
 

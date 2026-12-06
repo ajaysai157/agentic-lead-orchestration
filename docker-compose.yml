@@ -40,7 +40,7 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
       ALLOW_FALLBACK_PROVIDER: ${ALLOW_FALLBACK_PROVIDER:-true}
       ACTIVE_PROMPT_VERSION: ${ACTIVE_PROMPT_VERSION:-v2}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173,https://agentic-lead-orchestration.vercel.app}
     ports:
       - "8000:8000"
 

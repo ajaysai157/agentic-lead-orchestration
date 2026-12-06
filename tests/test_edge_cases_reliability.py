@@ -158,3 +158,25 @@ def test_webhook_signature_and_rate_limit_and_pii_masking(client, monkeypatch):
     assert client.post("/api/v1/leads", json={"submission_id": "rl_1", "message": "hi"}).status_code == 201
     assert client.post("/api/v1/leads", json={"submission_id": "rl_2", "message": "hi"}).status_code == 201
     assert client.post("/api/v1/leads", json={"submission_id": "rl_3", "message": "hi"}).status_code == 429
+
+
+def test_cors_allows_vercel_production_and_preview_origins(client):
+    for origin in (
+        "https://agentic-lead-orchestration.vercel.app",
+        "https://agentic-lead-orchestration-git-main.vercel.app",
+    ):
+        preflight = client.options(
+            "/api/v1/leads",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "Content-Type,X-API-Key",
+            },
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers.get("access-control-allow-origin") == origin
+
+        get_resp = client.get("/api/v1/health", headers={"Origin": origin})
+        assert get_resp.status_code == 200
+        assert get_resp.headers.get("access-control-allow-origin") == origin
+

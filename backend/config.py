@@ -20,7 +20,13 @@ class Settings(BaseSettings):
     app_env: str = "development"
     log_level: str = "INFO"
     api_prefix: str = "/api/v1"
-    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
+    cors_origins: str = (
+        "http://localhost:5173,"
+        "http://127.0.0.1:5173,"
+        "http://localhost:3000,"
+        "https://agentic-lead-orchestration.vercel.app"
+    )
+    cors_origin_regex: str = r"^https://agentic-lead-orchestration(-[a-z0-9-]+)?\.vercel\.app$"
 
     database_url: str = "sqlite:///./data/prewise.db"
 
@@ -77,7 +83,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
     def is_production(self) -> bool:

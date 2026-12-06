@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Environment & Local DB
+.env
+.env.local
+*.db
+*.sqlite
+*.sqlite3
+data/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Evaluation transient outputs (keep committed sample reports in docs/ or evaluation/reports if desired)
+*.log

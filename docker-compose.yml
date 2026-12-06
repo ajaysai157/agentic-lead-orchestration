@@ -1,0 +1,58 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-prewise}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-prewise_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-prewise}
+    volumes:
+      - prewise_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-prewise} -d ${POSTGRES_DB:-prewise}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Optional local Ollama container (run with: docker compose --profile local-llm up)
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-llm"]
+    volumes:
+      - ollama_models:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-prewise}:${POSTGRES_PASSWORD:-prewise_dev_password}@postgres:5432/${POSTGRES_DB:-prewise}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-change-me-in-production}
+      INSTAGRAM_WEBHOOK_SECRET: ${INSTAGRAM_WEBHOOK_SECRET:-change-me-in-production}
+      REQUIRE_WEBHOOK_SIGNATURE: ${REQUIRE_WEBHOOK_SIGNATURE:-false}
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:4b}
+      ALLOW_FALLBACK_PROVIDER: ${ALLOW_FALLBACK_PROVIDER:-true}
+      ACTIVE_PROMPT_VERSION: ${ACTIVE_PROMPT_VERSION:-v2}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  prewise_pgdata:
+  ollama_models:

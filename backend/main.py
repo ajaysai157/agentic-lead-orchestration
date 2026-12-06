@@ -86,6 +86,16 @@ def create_app() -> FastAPI:
             content={"detail": "Internal server error. Please check server logs."},
         )
 
+    @app.get("/", tags=["system"])
+    def root_status() -> dict[str, str]:
+        return {
+            "status": "ok",
+            "service": settings.app_name,
+            "api_prefix": settings.api_prefix,
+            "health": f"{settings.api_prefix}/health",
+            "docs": "/docs",
+        }
+
     prefix = settings.api_prefix
     app.include_router(ingestion.router, prefix=prefix)
     app.include_router(leads.router, prefix=prefix)

@@ -27,9 +27,12 @@ export default function LeadsPage({ onOpenLead }) {
         sort_dir: 'desc',
         limit: 50,
       });
-      setData(res);
+      setData({
+        items: Array.isArray(res?.items) ? res.items : [],
+        total: typeof res?.total === 'number' ? res.total : 0,
+      });
     } catch (err) {
-      setError(err.message);
+      setError(err?.message || 'Failed to load leads.');
     } finally {
       setLoading(false);
     }

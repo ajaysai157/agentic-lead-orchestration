@@ -9,7 +9,7 @@ from sqlalchemy.exc import OperationalError
 
 from backend.core.exceptions import DeliveryError
 from backend.core.pii import mask_dict_pii, mask_email, mask_phone
-from backend.database import commit_with_retry
+from backend.database import commit_with_retry, normalize_database_url
 from backend.models import Lead, ProcessingJob
 
 
@@ -179,4 +179,47 @@ def test_cors_allows_vercel_production_and_preview_origins(client):
         get_resp = client.get("/api/v1/health", headers={"Origin": origin})
         assert get_resp.status_code == 200
         assert get_resp.headers.get("access-control-allow-origin") == origin
+
+
+def test_normalize_database_url_handles_render_postgres_prefixes():
+    assert (
+        normalize_database_url("postgres://user:pass@host:5432/dbname")
+        == "postgresql+psycopg://user:pass@host:5432/dbname"
+    )
+    assert (
+        normalize_database_url("postgresql://user:pass@host:5432/dbname")
+        == "postgresql+psycopg://user:pass@host:5432/dbname"
+    )
+    assert (
+        normalize_database_url("postgresql+psycopg://user:pass@host:5432/dbname")
+        == "postgresql+psycopg://user:pass@host:5432/dbname"
+    )
+    assert normalize_database_url("sqlite:///./data/prewise.db") == "sqlite:///./data/prewise.db"
+
+
+def test_dashboard_routes_and_error_responses_include_cors_headers(client):
+    origin = "https://agentic-lead-orchestration.vercel.app"
+
+    root = client.get("/", headers={"Origin": origin})
+    assert root.status_code == 200
+    assert root.json()["health"] == "/api/v1/health"
+    assert root.headers.get("access-control-allow-origin") == origin
+
+    health = client.get("/api/v1/health", headers={"Origin": origin})
+    assert health.status_code == 200
+    assert health.json()["database_ok"] is True
+
+    overview = client.get("/api/v1/overview", headers={"Origin": origin})
+    assert overview.status_code == 200
+    assert overview.json()["total_leads"] == 0
+
+    tasks = client.get("/api/v1/review-tasks?status=OPEN", headers={"Origin": origin})
+    assert tasks.status_code == 200
+    assert tasks.json() == []
+
+    # 404 error responses must also carry CORS headers for Vercel origin
+    not_found = client.get("/api/v1/leads/nonexistent-id", headers={"Origin": origin})
+    assert not_found.status_code == 404
+    assert not_found.headers.get("access-control-allow-origin") == origin
+
 

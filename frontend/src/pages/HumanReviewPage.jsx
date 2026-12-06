@@ -19,10 +19,10 @@ export default function HumanReviewPage({ onOpenLead, onTasksChanged }) {
     setError('');
     try {
       const rows = await api.listReviewTasks(filterStatus);
-      setTasks(rows);
+      setTasks(Array.isArray(rows) ? rows : []);
       if (onTasksChanged) onTasksChanged();
     } catch (err) {
-      setError(err.message);
+      setError(err?.message || 'Failed to load human review tasks.');
     } finally {
       setLoading(false);
     }

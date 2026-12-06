@@ -1,6 +1,7 @@
 """Database engine, session management, and transient failure retry helpers."""
 
 from contextlib import contextmanager
+import logging
 from pathlib import Path
 from typing import Generator
 
@@ -12,9 +13,21 @@ from tenacity import retry, retry_if_exception_type, stop_after_attempt, wait_ex
 
 from backend.config import get_settings
 
+logger = logging.getLogger(__name__)
+
 
 class Base(DeclarativeBase):
     """SQLAlchemy declarative base for all CRM and workflow models."""
+
+
+def normalize_database_url(database_url: str) -> str:
+    """Normalize Render-style postgres:// and postgresql:// URLs to postgresql+psycopg://."""
+    url = database_url.strip()
+    if url.startswith("postgres://"):
+        return "postgresql+psycopg://" + url[len("postgres://") :]
+    if url.startswith("postgresql://"):
+        return "postgresql+psycopg://" + url[len("postgresql://") :]
+    return url
 
 
 def _ensure_sqlite_dir(database_url: str) -> None:
@@ -26,7 +39,10 @@ def _ensure_sqlite_dir(database_url: str) -> None:
 
 def create_db_engine(database_url: str | None = None) -> Engine:
     """Build SQLAlchemy Engine for SQLite or PostgreSQL."""
-    url = database_url or get_settings().database_url
+    settings = get_settings()
+    url = normalize_database_url(database_url or settings.database_url)
+    if settings.is_production and url.startswith("sqlite"):
+        logger.warning("Production environment configured with SQLite; set DATABASE_URL to PostgreSQL.")
     _ensure_sqlite_dir(url)
     connect_args = {"check_same_thread": False, "timeout": 15} if url.startswith("sqlite") else {}
     engine = create_engine(

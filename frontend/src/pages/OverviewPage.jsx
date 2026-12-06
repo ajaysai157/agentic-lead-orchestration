@@ -16,10 +16,10 @@ export default function OverviewPage({ onOpenLead, onNavigate }) {
     setError('');
     try {
       const [ov, hl] = await Promise.all([api.overview(), api.health()]);
-      setOverview(ov);
-      setHealth(hl);
+      setOverview(ov && typeof ov === 'object' ? ov : {});
+      setHealth(hl && typeof hl === 'object' ? hl : null);
     } catch (err) {
-      setError(err.message);
+      setError(err?.message || 'Failed to load operations overview.');
     } finally {
       setLoading(false);
     }

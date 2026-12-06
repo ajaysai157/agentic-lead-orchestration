@@ -1,4 +1,12 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
+export function resolveApiBase(rawBase) {
+  const trimmed = (rawBase || '').trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    return '/api/v1';
+  }
+  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
+}
+
+const API_BASE = resolveApiBase(import.meta?.env?.VITE_API_BASE_URL);
 
 const STORAGE_KEY = 'prewise_admin_api_key';
 
@@ -12,6 +20,7 @@ export function setAdminApiKey(key) {
 
 async function request(path, options = {}) {
   const { auth = false, headers = {}, ...rest } = options;
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const finalHeaders = {
     'Content-Type': 'application/json',
     ...headers,
@@ -19,10 +28,19 @@ async function request(path, options = {}) {
   if (auth) {
     finalHeaders['X-API-Key'] = getAdminApiKey();
   }
-  const resp = await fetch(`${API_BASE}${path}`, {
-    headers: finalHeaders,
-    ...rest,
-  });
+
+  let resp;
+  try {
+    resp = await fetch(`${API_BASE}${normalizedPath}`, {
+      headers: finalHeaders,
+      ...rest,
+    });
+  } catch (networkErr) {
+    throw new Error(
+      `Network error reaching backend (${API_BASE}${normalizedPath}): ${networkErr?.message || 'request blocked or server unreachable'}`
+    );
+  }
+
   const text = await resp.text();
   let data = null;
   try {

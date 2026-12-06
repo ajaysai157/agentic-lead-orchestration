@@ -18,13 +18,14 @@ export default function EvaluationPage() {
     setError('');
     try {
       const list = await api.listEvaluations();
-      setRuns(list);
-      if (autoSelectFirst && list.length > 0) {
-        const rep = await api.getEvaluationReport(list[0].id);
-        setSelectedReport(rep);
+      const safeList = Array.isArray(list) ? list : [];
+      setRuns(safeList);
+      if (autoSelectFirst && safeList.length > 0) {
+        const rep = await api.getEvaluationReport(safeList[0].id);
+        setSelectedReport(rep && typeof rep === 'object' ? rep : null);
       }
     } catch (err) {
-      setError(err.message);
+      setError(err?.message || 'Failed to load evaluations.');
     } finally {
       setLoading(false);
     }

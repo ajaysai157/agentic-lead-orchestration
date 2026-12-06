@@ -18,8 +18,8 @@ export default function App() {
   async function refreshChrome() {
     try {
       const [h, tasks] = await Promise.all([api.health(), api.listReviewTasks('OPEN')]);
-      setHealth(h);
-      setOpenReviewCount(tasks.length);
+      setHealth(h && typeof h === 'object' ? h : null);
+      setOpenReviewCount(Array.isArray(tasks) ? tasks.length : 0);
     } catch {
       // Handled per-page with visible error banners
     }

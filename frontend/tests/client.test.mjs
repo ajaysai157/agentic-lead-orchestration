@@ -9,7 +9,7 @@ globalThis.localStorage = {
   removeItem: (k) => store.delete(k),
 };
 
-import { api, resolveApiBase } from '../src/api/client.js';
+import { api, getWebhookSecret, resolveApiBase, setWebhookSecret } from '../src/api/client.js';
 
 test('resolveApiBase normalizes empty, root, and /api/v1 URLs without duplication', () => {
   assert.equal(resolveApiBase(undefined), '/api/v1');
@@ -58,13 +58,30 @@ test('api client calls exact /api/v1 routes and handles errors safely', async ()
     ]
   );
 
-  // HTTP error with non-JSON body
+  // HTTP error with non-JSON body retains status code
   globalThis.fetch = async () => ({
     ok: false,
     status: 502,
     text: async () => 'Bad Gateway',
   });
-  await assert.rejects(() => api.overview(), /Bad Gateway/);
+  await assert.rejects(
+    () => api.overview(),
+    (err) => err.message.includes('Bad Gateway') && err.status === 502
+  );
+
+  // 401 attaches status 401 cleanly
+  globalThis.fetch = async () => ({
+    ok: false,
+    status: 401,
+    text: async () => JSON.stringify({ detail: 'Missing webhook signature.' }),
+  });
+  await assert.rejects(
+    () => api.submitInstagramWebhook({ message: 'hi' }),
+    (err) => err.status === 401 && err.message.includes('Missing webhook signature.')
+  );
+
+  setWebhookSecret('test-sec');
+  assert.equal(getWebhookSecret(), 'test-sec');
 
   // Network failure
   globalThis.fetch = async () => {

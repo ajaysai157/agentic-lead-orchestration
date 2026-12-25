@@ -14,13 +14,26 @@ const RAW_VITE_API_BASE_URL =
 const API_BASE = resolveApiBase(RAW_VITE_API_BASE_URL);
 
 const STORAGE_KEY = 'prewise_admin_api_key';
+const WEBHOOK_SECRET_KEY = 'prewise_webhook_secret';
 
 export function getAdminApiKey() {
+  if (typeof localStorage === 'undefined') return 'dev-admin-key-change-me';
   return localStorage.getItem(STORAGE_KEY) || 'dev-admin-key-change-me';
 }
 
 export function setAdminApiKey(key) {
+  if (typeof localStorage === 'undefined') return;
   localStorage.setItem(STORAGE_KEY, key);
+}
+
+export function getWebhookSecret() {
+  if (typeof localStorage === 'undefined') return '';
+  return localStorage.getItem(WEBHOOK_SECRET_KEY) || '';
+}
+
+export function setWebhookSecret(secret) {
+  if (typeof localStorage === 'undefined') return;
+  localStorage.setItem(WEBHOOK_SECRET_KEY, secret);
 }
 
 async function request(path, options = {}) {
@@ -55,7 +68,9 @@ async function request(path, options = {}) {
   }
   if (!resp.ok) {
     const message = data?.detail || `Request failed (${resp.status})`;
-    throw new Error(typeof message === 'string' ? message : JSON.stringify(message));
+    const err = new Error(typeof message === 'string' ? message : JSON.stringify(message));
+    err.status = resp.status;
+    throw err;
   }
   return data;
 }

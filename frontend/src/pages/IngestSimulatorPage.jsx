@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
-import { api } from '../api/client';
+import { api, getWebhookSecret, setWebhookSecret } from '../api/client';
 import ErrorBanner from '../components/ErrorBanner';
 import { ClassificationBadge, StatusBadge } from '../components/StatusBadge';
 
@@ -66,10 +66,17 @@ export default function IngestSimulatorPage({ onOpenLead }) {
   });
 
   const [igJson, setIgJson] = useState(JSON.stringify(IG_PRESETS.hot_hinglish, null, 2));
-  const [igSecret, setIgSecret] = useState('');
+  const [igSecret, setIgSecret] = useState(getWebhookSecret());
+  const [requireWebhookSignature, setRequireWebhookSignature] = useState(false);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    api.getSettings()
+      .then((s) => setRequireWebhookSignature(Boolean(s?.require_webhook_signature)))
+      .catch(() => {});
+  }, []);
 
   async function submitWebsite(e) {
     e.preventDefault();
@@ -91,15 +98,28 @@ export default function IngestSimulatorPage({ onOpenLead }) {
 
   async function submitInstagram(e) {
     e.preventDefault();
-    setBusy(true);
     setError('');
     setResult(null);
+    const trimmedSecret = igSecret.trim();
+    if (requireWebhookSignature && !trimmedSecret) {
+      setError(
+        'This server requires X-Webhook-Secret (REQUIRE_WEBHOOK_SIGNATURE=true). Enter your backend INSTAGRAM_WEBHOOK_SECRET above, or set REQUIRE_WEBHOOK_SIGNATURE=false on Render for open demo mode.'
+      );
+      return;
+    }
+    setBusy(true);
     try {
       const parsed = JSON.parse(igJson);
-      const res = await api.submitInstagramWebhook(parsed, igSecret || undefined);
+      const res = await api.submitInstagramWebhook(parsed, trimmedSecret || undefined);
       setResult(res);
     } catch (err) {
-      setError(err.message);
+      if (err?.status === 401) {
+        setError(
+          `${err.message} Enter the exact backend INSTAGRAM_WEBHOOK_SECRET in X-Webhook-Secret above (or set REQUIRE_WEBHOOK_SIGNATURE=false on Render).`
+        );
+      } else {
+        setError(err.message);
+      }
     } finally {
       setBusy(false);
     }
@@ -219,8 +239,25 @@ export default function IngestSimulatorPage({ onOpenLead }) {
           </div>
           <form onSubmit={submitInstagram} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             <div className="field">
-              <label>Optional X-Webhook-Secret</label>
-              <input className="input mono" placeholder="Leave blank unless signature required" value={igSecret} onChange={(e) => setIgSecret(e.target.value)} />
+              <label>
+                {requireWebhookSignature
+                  ? 'X-Webhook-Secret (Required by server)'
+                  : 'Optional X-Webhook-Secret'}
+              </label>
+              <input
+                type="password"
+                className="input mono"
+                placeholder={
+                  requireWebhookSignature
+                    ? 'Enter backend INSTAGRAM_WEBHOOK_SECRET'
+                    : 'Leave blank unless signature required'
+                }
+                value={igSecret}
+                onChange={(e) => {
+                  setIgSecret(e.target.value);
+                  setWebhookSecret(e.target.value);
+                }}
+              />
             </div>
             <div className="field">
               <label>Instagram Webhook JSON Payload</label>

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Play, RefreshCw } from 'lucide-react';
-import { api } from '../api/client';
+import { api, getAdminApiKey, setAdminApiKey } from '../api/client';
 import ErrorBanner from '../components/ErrorBanner';
 import MetricCard from '../components/MetricCard';
 
@@ -8,6 +8,7 @@ export default function EvaluationPage() {
   const [runs, setRuns] = useState([]);
   const [selectedReport, setSelectedReport] = useState(null);
   const [provider, setProvider] = useState('deterministic');
+  const [apiKeyInput, setApiKeyInput] = useState(getAdminApiKey());
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -39,6 +40,7 @@ export default function EvaluationPage() {
     setRunning(true);
     setError('');
     setSuccess('');
+    setAdminApiKey(apiKeyInput.trim() || 'dev-admin-key-change-me');
     try {
       const created = await api.runEvaluations({
         variants: ['v1_baseline', 'v2_evidence_strict'],
@@ -52,7 +54,13 @@ export default function EvaluationPage() {
         setSelectedReport(rep);
       }
     } catch (err) {
-      setError(err.message);
+      if (err?.status === 401) {
+        setError(
+          'Invalid or missing Admin API key (401). Enter the backend ADMIN_API_KEY in the Operator Key field and click Run Evaluation (v1 vs v2) again.'
+        );
+      } else {
+        setError(err.message);
+      }
     } finally {
       setRunning(false);
     }
@@ -82,7 +90,19 @@ export default function EvaluationPage() {
             Run reproducible evaluation on 38 labelled synthetic leads, compare prompt variants, and inspect failure cases.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <input
+            type="password"
+            className="input mono"
+            style={{ width: 200 }}
+            aria-label="Operator Admin X-API-Key"
+            placeholder="Admin X-API-Key"
+            value={apiKeyInput}
+            onChange={(e) => {
+              setApiKeyInput(e.target.value);
+              setAdminApiKey(e.target.value);
+            }}
+          />
           <select className="select" style={{ width: 170 }} value={provider} onChange={(e) => setProvider(e.target.value)}>
             <option value="deterministic">Deterministic Engine</option>
             <option value="ollama">Ollama (qwen3:4b)</option>
@@ -171,8 +191,8 @@ export default function EvaluationPage() {
             />
             <MetricCard
               label="Est. Cost / Lead"
-              value={`$${metrics.cost_methodology?.total_estimated_cost_per_lead_usd?.toFixed(6)}`}
-              hint={`API: $${metrics.cost_methodology?.model_api_cost_per_lead_usd} · Avg ${metrics.avg_latency_ms}ms`}
+              value={`$${Number(metrics.cost_methodology?.total_estimated_cost_per_lead_usd ?? 0).toFixed(6)}`}
+              hint={`API: $${metrics.cost_methodology?.model_api_cost_per_lead_usd ?? 0} · Avg ${metrics.avg_latency_ms}ms`}
             />
           </div>
 
